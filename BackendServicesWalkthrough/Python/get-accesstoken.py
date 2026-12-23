@@ -9,7 +9,7 @@ from pathlib import Path
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding
+from cryptography.hazmat.primitives.asymmetric import mldsa, padding
 
 from _orcs_quickstart import OrcsHttpError, build_url, request_form, resolve_server
 
@@ -29,6 +29,20 @@ def get_certificate_kid(private_key_path: str) -> str:
     return fingerprint.hex().upper()
 
 
+def get_algorithm(private_key) -> str:
+    if isinstance(private_key, mldsa.MLDSA65PrivateKey):
+        return "ML-DSA-65"
+    if isinstance(private_key, mldsa.MLDSA87PrivateKey):
+        return "ML-DSA-87"
+    return "RS384"
+
+
+def sign(private_key, algorithm: str, content: bytes) -> bytes:
+    if algorithm.startswith("ML-DSA-"):
+        return private_key.sign(content)
+    return private_key.sign(content, padding.PKCS1v15(), hashes.SHA384())
+
+
 def build_client_assertion(client_id: str, token_url: str, private_key_path: str) -> str:
     pem_content = Path(private_key_path).read_bytes()
 
@@ -44,12 +58,13 @@ def build_client_assertion(client_id: str, token_url: str, private_key_path: str
         "iat": now,
         "exp": now + 300,
     }
-    header = {"alg": "RS384", "typ": "JWT", "kid": kid_thumbprint}
+    algorithm = get_algorithm(private_key)
+    header = {"alg": algorithm, "typ": "JWT", "kid": kid_thumbprint}
 
     header_segment = base64url_encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
     payload_segment = base64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
     signed_content = f"{header_segment}.{payload_segment}".encode("utf-8")
-    signature = private_key.sign(signed_content, padding.PKCS1v15(), hashes.SHA384())
+    signature = sign(private_key, algorithm, signed_content)
     return f"{header_segment}.{payload_segment}.{base64url_encode(signature)}"
 
 
