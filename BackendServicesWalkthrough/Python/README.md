@@ -19,7 +19,25 @@ Administrative access to the Orchestrate Server, or someone who can add your pub
 
 ## Create a key pair
 
-The `create-signingkey.py` script in this quickstart sample generates a key pair and emits the public key, but any RSA key should work. *Note: This walkthrough assumes a development/testing environment that does not contain PHI. For real data you would put more thought into managing this private key.*
+The `create-signingkey.py` script in this quickstart sample generates a key pair. It writes the private key to `private_key.pem` and a self-signed certificate containing the public key to `certificate.pem`, replacing any existing files with those names.
+
+```bash
+python create-signingkey.py
+```
+
+By default it creates an RSA key. Any other RSA key should also work. *Note: This walkthrough assumes a development/testing environment that does not contain PHI. For real data you would put more thought into managing this private key.*
+
+### Use a post-quantum key (ML-DSA)
+
+Use `--algorithm` to create an [ML-DSA](https://csrc.nist.gov/pubs/fips/204/final) key instead of an RSA key. The supported values are `RSA` (the default),  `ML-DSA-65` and `ML-DSA-87`.
+
+```bash
+python create-signingkey.py --algorithm ML-DSA-65
+```
+
+The Orchestrate Server must also support and allow the algorithm. To check, look for it in `supportedJwtSignatureAlgorithms` at `https://your-orchestrate-server/api/info`. If it is not listed, ask an administrator whether it can be enabled.
+
+The remaining steps are the same for both types of key.
 
 ## Configure Orchestrate Server to trust the public key
 
@@ -41,6 +59,8 @@ Example:
 ```bash
 python get-accesstoken.py --server "https://your-orchestrate-server" --client-id "my_user"
 ```
+
+The script chooses the signature algorithm from the type of the private key: `RS384` for RSA keys, or the matching ML-DSA algorithm. To use a key stored somewhere else, pass `--private-key-path`. The matching `certificate.pem` must be in the same folder.
 
 ## Modify FHIR data
 

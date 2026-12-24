@@ -1,2 +1,2 @@
 requests>=2.32.2
-cryptography>=45.0.1
+cryptography>=49.0.0
